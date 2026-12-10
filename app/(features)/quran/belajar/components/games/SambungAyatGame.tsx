@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Check, Volume2 } from "lucide-react"
 import { useBelajarProgress } from "@/lib/belajar/progress"
 import { SHORT_SURAHS, surahName } from "@/lib/belajar/surahs"
-import { fetchChapterAudio, fetchChapterWords, type ChapterAudio, type VerseWords } from "@/lib/belajar/recitation"
+import { fetchChapterAudio, fetchChapterWords, timingMatches, type ChapterAudio, type VerseWords } from "@/lib/belajar/recitation"
 import { VersePlayer } from "@/lib/belajar/versePlayer"
 import { pick, sessionStars, shuffle } from "@/lib/belajar/games"
 import { sfxCorrect } from "@/lib/belajar/sfx"
@@ -83,7 +83,8 @@ export default function SambungAyatGame({
       playerRef.current?.player.destroy()
       playerRef.current = { url: d.audio.url, player: new VersePlayer(d.audio.url) }
     }
-    await playerRef.current.player.play(verse, (w) => setLit(w >= 0 ? { ayah, word: w } : null))
+    const highlight = timingMatches(verse, d.words[ayah]?.words.length)
+    await playerRef.current.player.play(verse, (w) => setLit(highlight && w >= 0 ? { ayah, word: w } : null))
   }
 
   // Muat data surat ronde ini, lalu putar ayat soal

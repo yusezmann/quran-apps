@@ -2,14 +2,15 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookOpen, GraduationCap } from "lucide-react"
+import { BookOpen, BookmarkCheck, GraduationCap } from "lucide-react"
 
 const tabs = [
   { href: "/quran", label: "Baca", icon: BookOpen },
+  { href: "/quran/hafalan", label: "Hafalan", icon: BookmarkCheck },
   { href: "/quran/belajar", label: "Belajar", icon: GraduationCap },
 ]
 
-/** Tab di halaman Al-Qur'an: "Baca" (pembaca) dan "Belajar" (belajar mengaji untuk anak). */
+/** Tab di halaman Al-Qur'an: "Baca" (pembaca), "Hafalan" (per halaman, dewasa) dan "Belajar" (mengaji untuk anak). */
 export default function QuranTabs() {
   const pathname = usePathname()?.replace(/\/$/, "")
 
@@ -22,7 +23,7 @@ export default function QuranTabs() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold leading-none transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold leading-none transition-colors ${
               active ? "bg-white text-green-800 shadow" : "text-white/90 hover:bg-white/10 hover:text-white"
             }`}
           >

@@ -6,7 +6,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Star } fr
 import { fetchSurah } from "@/app/(features)/quran/services/quranService"
 import { useBelajarProgress } from "@/lib/belajar/progress"
 import { stopSpeaking } from "@/lib/belajar/speech"
-import { HAFALAN_QARI, fetchChapterAudio, fetchChapterWords, type ChapterAudio } from "@/lib/belajar/recitation"
+import { HAFALAN_QARI, fetchChapterAudio, fetchChapterWords, timingMatches, type ChapterAudio } from "@/lib/belajar/recitation"
 
 const REPEAT_OPTIONS = [1, 3, 5]
 const SPEED_OPTIONS = [
@@ -138,8 +138,11 @@ export default function SurahPractice({
     } else {
       const verse = timing.verses[ayatNumber(state.ayahIndex)]
       if (verse) {
-        const seg = verse.segments.findIndex(([, s, e]) => t >= s && t < e)
-        setActiveWord((prev) => (seg >= 0 ? verse.segments[seg][0] - 1 : prev))
+        const verseNo = ayatNumber(state.ayahIndex)
+        if (timingMatches(verse, wordsQ.data?.[verseNo]?.words.length)) {
+          const seg = verse.segments.findIndex(([, s, e]) => t >= s && t < e)
+          setActiveWord((prev) => (seg >= 0 ? verse.segments[seg][0] - 1 : prev))
+        }
         if (t >= verse.to - 40 || el.ended) {
           onVerseEnd()
           return

@@ -3,7 +3,8 @@
  * - Teks ayat dipecah per kata (rasm Utsmani) → bisa di-highlight satu per satu.
  * - Audio per surat + waktu mulai/selesai setiap kata (milidetik) → kata yang sedang dibaca menyala.
  *
- * Hanya qari yang punya data waktu per kata LENGKAP untuk 17 surat hafalan anak (diuji: semua ayat cocok).
+ * Hanya qari yang punya data waktu per kata untuk Al-Fatihah & Juz 30 (diuji per ayat; beberapa ayat Asy-Syatri &
+ * Asy-Syuraim tidak lengkap — lihat timingMatches: highlight dimatikan untuk ayat seperti itu).
  */
 export interface HafalanQari {
   /** id reciter Quran.com (qdc) */
@@ -104,4 +105,10 @@ export async function fetchAyahAudio(reciterId: number, chapter: number): Promis
   const data = (await res.json()) as { audio_files: Array<{ verse_key: string; url: string }> }
   const full = (u: string) => (u.startsWith("//") ? `https:${u}` : u.startsWith("http") ? u : `https://verses.quran.com/${u}`)
   return Object.fromEntries(data.audio_files.map((f) => [Number(f.verse_key.split(":")[1]), full(f.url)]))
+}
+
+/** true bila data waktu ayat cocok dengan jumlah katanya (kalau tidak, highlight bisa menyorot kata yang salah). */
+export function timingMatches(verse: VerseTiming | undefined, wordCount: number | undefined) {
+  if (!verse || !wordCount) return false
+  return Math.max(0, ...verse.segments.map(([pos]) => pos)) === wordCount
 }

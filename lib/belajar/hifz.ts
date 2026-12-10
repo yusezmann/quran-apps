@@ -37,6 +37,12 @@ export interface WordMistake {
 
 interface HifzState {
   surahs: Record<number, SurahHifz>
+  /** hafalan dewasa per halaman mushaf (1–604) */
+  pages: Record<number, SurahHifz>
+  /** juz yang terakhir dipilih di tab Hafalan */
+  juz: number
+  setJuz: (juz: number) => void
+  recordPageSetoran: (page: number, grade: Grade, wrongWords: Array<{ verseKey: string; word: number; text: string }>) => SurahHifz
   /** kunci "surat:ayat:kata" */
   mistakes: Record<string, WordMistake>
   recordSetoran: (
@@ -65,6 +71,27 @@ export const useHifz = create<HifzState>()(
   persist(
     (set, get) => ({
       surahs: {},
+      pages: {},
+      juz: 30,
+      setJuz: (juz) => set({ juz }),
+      recordPageSetoran: (page, grade, wrongWords) => {
+        const on = today()
+        const prev = get().pages[page]
+        const { level, due } = nextSchedule(prev, grade, on)
+        const entry: SurahHifz = {
+          level,
+          due,
+          history: [...(prev?.history ?? []), { date: on, grade, mistakes: wrongWords.length }].slice(-30),
+        }
+        const mistakes = { ...get().mistakes }
+        for (const w of wrongWords) {
+          const [surah, ayah] = w.verseKey.split(":").map(Number)
+          const key = `${surah}:${ayah}:${w.word}`
+          mistakes[key] = { surah, ayah, word: w.word, text: w.text, count: (mistakes[key]?.count ?? 0) + 1 }
+        }
+        set({ pages: { ...get().pages, [page]: entry }, mistakes })
+        return entry
+      },
       mistakes: {},
       recordSetoran: (surah, grade, wrongWords) => {
         const on = today()
@@ -83,7 +110,7 @@ export const useHifz = create<HifzState>()(
         set({ surahs: { ...get().surahs, [surah]: entry }, mistakes })
         return entry
       },
-      resetHifz: () => set({ surahs: {}, mistakes: {} }),
+      resetHifz: () => set({ surahs: {}, pages: {}, mistakes: {} }),
     }),
     { name: "quran-apps:hafalan", version: 1 },
   ),

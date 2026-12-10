@@ -225,7 +225,7 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
     <section aria-labelledby="surat-pendek" className="rounded-3xl bg-white p-5 shadow-lg">
       <div className="mb-4">
         <h2 id="surat-pendek" className="text-xl font-bold text-gray-900">
-          Hafalan Surat Pendek
+          Hafalan Juz 30
         </h2>
         <p className="text-sm text-gray-500">
           Dengar & ulangi ayat per ayat · {memorized.length} surat sudah hafal

@@ -1,4 +1,7 @@
-/** Surat pendek untuk anak: Al-Fatihah lalu juz 30 dari yang terpendek. [nomor, nama, jumlah ayat] */
+/**
+ * Hafalan anak: Al-Fatihah lalu seluruh Juz 30, dari surat terpendek (An-Nas) ke An-Naba'.
+ * [nomor, nama, jumlah ayat]
+ */
 export const SHORT_SURAHS: Array<[number, string, number]> = [
   [1, "Al-Fatihah", 7],
   [114, "An-Nas", 6],
@@ -17,6 +20,27 @@ export const SHORT_SURAHS: Array<[number, string, number]> = [
   [101, "Al-Qari'ah", 11],
   [100, "Al-'Adiyat", 11],
   [99, "Az-Zalzalah", 8],
+  [98, "Al-Bayyinah", 8],
+  [97, "Al-Qadr", 5],
+  [96, "Al-'Alaq", 19],
+  [95, "At-Tin", 8],
+  [94, "Asy-Syarh", 8],
+  [93, "Ad-Duha", 11],
+  [92, "Al-Lail", 21],
+  [91, "Asy-Syams", 15],
+  [90, "Al-Balad", 20],
+  [89, "Al-Fajr", 30],
+  [88, "Al-Ghasyiyah", 26],
+  [87, "Al-A'la", 19],
+  [86, "At-Tariq", 17],
+  [85, "Al-Buruj", 22],
+  [84, "Al-Insyiqaq", 25],
+  [83, "Al-Mutaffifin", 36],
+  [82, "Al-Infitar", 19],
+  [81, "At-Takwir", 29],
+  [80, "'Abasa", 42],
+  [79, "An-Nazi'at", 46],
+  [78, "An-Naba'", 40],
 ]
 
 export const surahName = (n: number) => SHORT_SURAHS.find(([num]) => num === n)?.[1] ?? `Surat ${n}`
