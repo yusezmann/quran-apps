@@ -7,6 +7,17 @@ import { STICKERS } from "@/lib/belajar/games"
 import { useBelajarProgress, useTotalStars } from "@/lib/belajar/progress"
 import { masteredLetters, tipFor, topConfusions, weakLetters } from "@/lib/belajar/stats"
 import { speakArabic } from "@/lib/belajar/speech"
+import { useHifz, MAX_LEVEL, dueLabel } from "@/lib/belajar/hifz"
+import { currentSabaq, mapStatus, type MapStatus } from "@/lib/belajar/daily"
+import { SHORT_SURAHS, surahName } from "@/lib/belajar/surahs"
+import { today } from "@/lib/belajar/progress"
+
+const MAP_STYLE: Record<MapStatus, { cls: string; label: string }> = {
+  hafal: { cls: "border-green-300 bg-green-50 text-green-900", label: "Hafal" },
+  ulang: { cls: "border-amber-300 bg-amber-50 text-amber-900", label: "Perlu diulang" },
+  sedang: { cls: "border-sky-300 bg-sky-50 text-sky-900", label: "Sedang dihafal" },
+  belum: { cls: "border-gray-200 bg-white text-gray-400", label: "Belum" },
+}
 
 const DAY_NAMES = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
 
@@ -64,6 +75,18 @@ export default function ParentReport({ onExit, onPlayOdd }: { onExit: () => void
   const totalStars = useTotalStars()
   const stickerOwned = useBelajarProgress((s) => s.stickers)
   const [confirmReset, setConfirmReset] = useState(false)
+  const hifz = useHifz((s) => s.surahs)
+  const practiced = useHifz((s) => s.practiced)
+  const mistakes = useHifz((s) => s.mistakes)
+  const on = today()
+  const order = SHORT_SURAHS.map(([n]) => n)
+  const sabaq = currentSabaq(order, memorized, hifz, practiced)
+  const statuses = order.map((n) => ({ n, st: mapStatus(n, memorized, hifz, on, sabaq) }))
+  const count = (st: MapStatus) => statuses.filter((x) => x.st === st).length
+  const kidMistakes = Object.values(mistakes)
+    .filter((m) => order.includes(m.surah))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6)
 
   const weak = useMemo(() => weakLetters(letterStats), [letterStats])
   const mastered = useMemo(() => masteredLetters(letterStats), [letterStats])
@@ -135,6 +158,61 @@ export default function ParentReport({ onExit, onPlayOdd }: { onExit: () => void
           })}
         </ol>
         <p className="mt-2 text-xs text-gray-500">Sedikit tapi rutin (5–10 menit sehari) lebih baik daripada lama tapi jarang.</p>
+      </Card>
+
+      <Card
+        title="Peta Hafalan Juz 30"
+        note={`${count("hafal") + count("ulang")} dari ${order.length} surat sudah dihafal · ${count("ulang")} perlu diulang hari ini`}
+      >
+        <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-5" aria-label="Peta hafalan Juz 30">
+          {statuses.map(({ n, st }) => {
+            const h = hifz[n]
+            return (
+              <li
+                key={n}
+                aria-label={`${surahName(n)}: ${MAP_STYLE[st].label}`}
+                className={`flex flex-col rounded-xl border-2 px-2 py-1.5 ${MAP_STYLE[st].cls}`}
+              >
+                <span className="truncate text-xs font-bold">{surahName(n)}</span>
+                <span className="text-[10px] opacity-80">
+                  {st === "hafal" && h ? `ulang ${dueLabel(h.due, on)}` : st === "sedang" && n === sabaq ? "sedang dihafal" : MAP_STYLE[st].label.toLowerCase()}
+                </span>
+                {h && (
+                  <span className="mt-1 flex gap-0.5" aria-hidden="true">
+                    {Array.from({ length: MAX_LEVEL }, (_, i) => (
+                      <span key={i} className={`h-1 flex-1 rounded-full ${i < h.level ? "bg-green-500" : "bg-black/10"}`} />
+                    ))}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+          {(["hafal", "ulang", "sedang", "belum"] as const).map((st) => (
+            <span key={st} className="inline-flex items-center gap-1.5">
+              <span className={`h-3 w-3 rounded border-2 ${MAP_STYLE[st].cls}`} /> {MAP_STYLE[st].label} ({count(st)})
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-gray-500">Garis hijau = kekuatan hafalan dari setoran (makin penuh makin kuat & makin jarang diulang).</p>
+        {kidMistakes.length > 0 && (
+          <div className="mt-4">
+            <p className="text-sm font-semibold text-gray-700">Kata yang sering salah saat setoran</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {kidMistakes.map((m) => (
+                <li key={`${m.surah}:${m.ayah}:${m.word}`} className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1">
+                  <span dir="rtl" className="font-tertiary text-2xl leading-[1.6] text-rose-800">
+                    {m.text}
+                  </span>
+                  <span className="ml-2 text-xs text-rose-700">
+                    {surahName(m.surah)} {m.ayah} · {m.count}×
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Card>
 
       <Card

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Star } from "lucide-react"
 import { fetchSurah } from "@/app/(features)/quran/services/quranService"
 import { useBelajarProgress } from "@/lib/belajar/progress"
+import { useHifz } from "@/lib/belajar/hifz"
 import { stopSpeaking } from "@/lib/belajar/speech"
 import { HAFALAN_QARI, fetchChapterAudio, fetchChapterWords, timingMatches, type ChapterAudio } from "@/lib/belajar/recitation"
 
@@ -34,6 +35,7 @@ export default function SurahPractice({
   const setQariId = useBelajarProgress((s) => s.setHafalanQari)
   const memorized = useBelajarProgress((s) => s.memorized.includes(surahNumber))
   const toggleMemorized = useBelajarProgress((s) => s.toggleMemorized)
+  const markPracticed = useHifz((s) => s.markPracticed)
 
   // Latin & terjemahan (equran.id), kata-kata ayat & audio + waktu per kata (Quran.com)
   const surahQ = useQuery({ queryKey: ["surah", surahNumber], queryFn: () => fetchSurah(surahNumber) })
@@ -209,6 +211,7 @@ export default function SurahPractice({
       playVerse(state.ayahIndex + 1)
     } else {
       stop() // akhir surat
+      markPracticed(surahNumber) // sabaq hari ini: sudah dilatih sampai akhir
     }
   }
 

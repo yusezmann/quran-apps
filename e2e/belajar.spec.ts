@@ -131,12 +131,15 @@ test("Setoran hafalan: tandai kata salah, nilai, lalu jadwal murāja'ah tampil d
   await page.getByRole("button", { name: "Daftar surat" }).click()
   await expect(page.getByRole("button", { name: /An-Nas.*ulang besok/ })).toBeVisible()
 
-  // Besoknya (jadwal jatuh tempo) → muncul di "Waktunya murāja'ah hari ini"
+  // An-Nas sekarang jadi "Hafalan baru" di Hafalan Hari Ini (sudah disetor hari ini → dicentang)
+  await expect(page.getByRole("button", { name: "Hafalan baru: An-Nas (selesai)" })).toBeVisible()
+
+  // Besoknya (jadwal jatuh tempo) → tetap tampil "ulang hari ini" di daftar surat
   await page.evaluate(() => {
     const raw = JSON.parse(localStorage.getItem("quran-apps:hafalan")!)
     raw.state.surahs[114].due = "2000-01-01"
     localStorage.setItem("quran-apps:hafalan", JSON.stringify(raw))
   })
   await page.reload()
-  await expect(page.getByText(/Waktunya murāja'ah hari ini \(1\)/)).toBeVisible()
+  await expect(page.getByRole("button", { name: /An-Nas.*ulang hari ini/ })).toBeVisible()
 })

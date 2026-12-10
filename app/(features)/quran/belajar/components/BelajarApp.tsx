@@ -13,6 +13,7 @@ import ParentReport from "./ParentReport"
 import NumbersView from "./NumbersView"
 import ParentGate from "./ParentGate"
 import SetoranView from "./SetoranView"
+import DailyPlan from "./DailyPlan"
 import { dueLabel, statusOf, useHifz } from "@/lib/belajar/hifz"
 import SambungAyatGame from "./games/SambungAyatGame"
 import { SHORT_SURAHS } from "@/lib/belajar/surahs"
@@ -218,8 +219,8 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
     </section>
   )
 
-  // Murāja'ah: surat yang sudah waktunya diulang tampil paling atas
-  const dueSurahs = SHORT_SURAHS.filter(([n]) => statusOf(hifz[n]) === "ulang")
+  const openSurah = (number: number) => navigate({ kind: "surah", number })
+  const dailyCard = <DailyPlan onOpen={openSurah} />
 
   const surahSection = (
     <section aria-labelledby="surat-pendek" className="rounded-3xl bg-white p-5 shadow-lg">
@@ -232,23 +233,6 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
           {kid && " · butuh internet"}
         </p>
       </div>
-      {dueSurahs.length > 0 && (
-        <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3">
-          <p className="mb-2 text-sm font-bold text-amber-900">🔁 Waktunya murāja&apos;ah hari ini ({dueSurahs.length})</p>
-          <div className="flex flex-wrap gap-2">
-            {dueSurahs.map(([number, name]) => (
-              <button
-                key={number}
-                type="button"
-                onClick={() => navigate({ kind: "surah", number })}
-                className="rounded-full bg-amber-400 px-4 py-1.5 text-sm font-semibold text-amber-950 shadow hover:bg-amber-300"
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {SHORT_SURAHS.map(([number, name, ayat]) => {
           const done = memorized.includes(number)
@@ -352,7 +336,12 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
           </div>
           {view.section === "huruf" && lessonsSection}
           {view.section === "game" && gamesSection}
-          {view.section === "hafalan" && surahSection}
+          {view.section === "hafalan" && (
+            <>
+              {dailyCard}
+              {surahSection}
+            </>
+          )}
         </div>
       )}
 
@@ -367,6 +356,7 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
             onStickers={() => navigate({ kind: "stickers" })}
             onNumbers={() => navigate({ kind: "angka" })}
             onParent={() => navigate({ kind: "parent" })}
+            daily={<DailyPlan onOpen={openSurah} big />}
           />
         ) : (
           <div className="space-y-8">
@@ -388,6 +378,7 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
                 ›
               </span>
             </button>
+            {dailyCard}
             {surahSection}
 
             {/* Untuk orang tua */}
@@ -431,6 +422,7 @@ function KidHome({
   onStickers,
   onNumbers,
   onParent,
+  daily,
 }: {
   lessonNumber: number
   totalStars: number
@@ -440,6 +432,7 @@ function KidHome({
   onStickers: () => void
   onNumbers: () => void
   onParent: () => void
+  daily: React.ReactNode
 }) {
   const tiles: Array<{ key: string; emoji: string; name: string; info: string; bg: string; onClick: () => void }> = [
     { key: "huruf", emoji: "📖", name: "Belajar Huruf", info: `Pelajaran ${lessonNumber}`, bg: "from-emerald-400 to-green-600", onClick: () => onOpen("huruf") },
@@ -450,6 +443,7 @@ function KidHome({
   ]
   return (
     <div className="space-y-6">
+      {daily}
       {/* Potret: 2×2; mendatar (tablet diputar): satu baris agar semua terlihat tanpa menggulir */}
       <ul className="grid grid-cols-2 gap-4 landscape:grid-cols-5">
         {tiles.map((t, i) => (

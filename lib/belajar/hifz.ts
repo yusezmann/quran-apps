@@ -54,6 +54,13 @@ interface HifzState {
     grade: Grade,
     wrongWords: Array<{ ayah: number; word: number; text: string }>,
   ) => SurahHifz
+  /** surat → tanggal terakhir dilatih sampai akhir surat (sabaq harian) */
+  practiced: Record<number, string>
+  markPracticed: (surah: number) => void
+  /** tanggal terakhir hadiah "Hafalan Hari Ini selesai" diberikan */
+  dailyReward: string
+  /** true bila hadiah hari ini baru saja diklaim (sekali sehari) */
+  claimDailyReward: () => boolean
   resetHifz: () => void
 }
 
@@ -129,7 +136,16 @@ export const useHifz = create<HifzState>()(
         set({ surahs: { ...get().surahs, [surah]: entry }, mistakes })
         return entry
       },
-      resetHifz: () => set({ surahs: {}, pages: {}, mistakes: {} }),
+      practiced: {},
+      markPracticed: (surah) => set({ practiced: { ...get().practiced, [surah]: today() } }),
+      dailyReward: "",
+      claimDailyReward: () => {
+        const on = today()
+        if (get().dailyReward === on) return false
+        set({ dailyReward: on })
+        return true
+      },
+      resetHifz: () => set({ surahs: {}, pages: {}, mistakes: {}, practiced: {} }),
     }),
     { name: "quran-apps:hafalan", version: 1 },
   ),

@@ -50,6 +50,7 @@ test("aplikasi anak: tombol kembali HP kembali ke layar sebelumnya (tidak keluar
 
 test("aplikasi anak: laporan orang tua hanya terbuka dengan tekan-tahan 3 detik", async ({ page }) => {
   await page.goto("/anak")
+  await expect(page.getByRole("region", { name: "🌟 Hafalan Hari Ini" })).toBeVisible() // tata letak stabil dulu
   const gate = page.getByRole("button", { name: /Untuk orang tua/ })
   await gate.click() // ketukan biasa anak
   await page.waitForTimeout(500)
@@ -94,7 +95,9 @@ test("aplikasi anak: Angka Arab — kenal, hitung benda, dan kuis sampai selesai
 test("aplikasi anak: sapaan memakai nama anak yang diisi orang tua", async ({ page }) => {
   await page.goto("/anak")
   await expect(page.getByRole("heading", { name: "Assalamu'alaikum!" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "🌟 Hafalan Hari Ini" })).toBeVisible() // tata letak stabil dulu
   const gate = page.getByRole("button", { name: /Untuk orang tua/ })
+  await gate.scrollIntoViewIfNeeded()
   const box = (await gate.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
@@ -115,6 +118,7 @@ test("aplikasi anak: setoran hafalan dikunci tekan-tahan orang tua", async ({ pa
   await expect(page.getByText("Setoran disimak orang tua")).toBeVisible()
   await expect(page.getByRole("button", { name: /^Lancar/ })).toHaveCount(0)
   const gate = page.getByRole("button", { name: /Untuk orang tua/ })
+  await gate.scrollIntoViewIfNeeded()
   const box = (await gate.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
