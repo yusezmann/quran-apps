@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core"
 import { ArrowLeft, Check, Eye, Mic, Square, Volume2, X } from "lucide-react"
 import { fetchPage, fetchPageAudio, juzOfPage, type ChapterInfo, type PageVerse } from "@/lib/quran/mushaf"
 import { getSpeechRecognition, matchRecitation, type SpeechRecognitionLike } from "@/lib/quran/recite-match"
+import { NativeSpeechRecognition } from "@/lib/quran/native-speech"
 import { useBelajarProgress } from "@/lib/belajar/progress"
 import { useHifz } from "@/lib/belajar/hifz"
 
@@ -24,7 +25,7 @@ type Judge = "sendiri" | "penyimak"
  * Tes sambung ayat ala ustadz: satu ayat acak dibacakan, penghafal melanjutkan ayat berikutnya dari ingatan.
  * Penilaian per kata, dengan tiga cara:
  * - Sendiri: buka jawaban kata demi kata sambil membaca, lalu ketuk kata yang tadi salah.
- * - Suara: bacaan didengar (Web Speech API, ar-SA) & dicocokkan per kata — bisa dikoreksi dengan mengetuk.
+ * - Suara: bacaan didengar (Web Speech API di browser, SpeechRecognizer Android di APK; ar-SA) & dicocokkan per kata — bisa dikoreksi dengan mengetuk.
  * - Penyimak: orang lain memegang HP, melihat jawaban, & mengetuk kata yang salah.
  * Ada kata salah → halaman masuk murāja'ah hari ini & kata dicatat sebagai kata yang sering salah.
  */
@@ -62,9 +63,11 @@ export default function SambungTest({
   const used = useRef(new Set<string>())
   const [speechSupported, setSpeechSupported] = useState(false)
 
+  // WebView APK tidak punya Web Speech API → di Android pakai pengenal suara bawaan HP (plugin)
+  const speechImpl = () => (Capacitor.getPlatform() === "android" ? NativeSpeechRecognition : Capacitor.isNativePlatform() ? null : getSpeechRecognition())
+
   useEffect(() => {
-    // WebView APK tidak punya pengenalan suara; browser (Chrome) & PWA punya
-    setSpeechSupported(!!getSpeechRecognition() && !Capacitor.isNativePlatform())
+    setSpeechSupported(!!speechImpl())
   }, [])
 
   const surahName = (n: number) => chapters.find((c) => c.id === n)?.name ?? `Surat ${n}`
@@ -150,7 +153,7 @@ export default function SambungTest({
   }
 
   const startListening = () => {
-    const SR = getSpeechRecognition()
+    const SR = speechImpl()
     if (!SR || !question) return
     audioRef.current?.pause()
     const words = question.next.words
@@ -169,7 +172,13 @@ export default function SambungTest({
     rec.onerror = (e) => {
       if (e.error === "aborted" || e.error === "no-speech") return
       failed = true
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setSpeechError("Izin mikrofon ditolak. Izinkan mikrofon di browser.")
+      if (e.error === "not-allowed") setSpeechError("Izin mikrofon ditolak. Izinkan mikrofon untuk aplikasi ini, lalu coba lagi.")
+      else if (e.error === "service-not-allowed" || e.error === "unavailable")
+        setSpeechError(
+          Capacitor.isNativePlatform()
+            ? "Pengenal suara HP tidak bisa dipakai. Pastikan aplikasi Google terpasang & ada internet, atau nilai manual."
+            : "Izin mikrofon ditolak. Izinkan mikrofon di browser.",
+        )
       else if (e.error === "network") setSpeechError("Pengenalan suara butuh internet.")
       else setSpeechError("Suara tidak dikenali. Coba lagi atau nilai manual.")
     }
@@ -180,6 +189,12 @@ export default function SambungTest({
       if (failed) {
         // gagal (izin/jaringan): kembali ke soal, jangan menilai
         setHeard(null)
+        return
+      }
+      if (!transcript.trim()) {
+        // tidak ada suara yang tertangkap sama sekali: jangan anggap semua kata salah
+        setHeard(null)
+        setSpeechError("Suara tidak terdengar. Dekatkan HP lalu coba lagi, atau nilai manual.")
         return
       }
       // selesai: buka semua; kata yang tidak terdengar ditandai salah (bisa dikoreksi)
