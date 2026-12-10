@@ -45,6 +45,8 @@ interface HifzState {
   recordPageSetoran: (page: number, grade: Grade, wrongWords: Array<{ verseKey: string; word: number; text: string }>) => SurahHifz
   /** Tes sambung ayat salah → halaman (yang sudah disetor) langsung masuk murāja'ah hari ini. Tingkat tidak berubah. */
   flagPageForReview: (page: number) => void
+  /** catat kata yang salah (mis. dari tes sambung ayat) ke daftar kata yang sering salah */
+  addMistakes: (wrongWords: Array<{ verseKey: string; word: number; text: string }>) => void
   /** kunci "surat:ayat:kata" */
   mistakes: Record<string, WordMistake>
   recordSetoran: (
@@ -93,6 +95,15 @@ export const useHifz = create<HifzState>()(
         }
         set({ pages: { ...get().pages, [page]: entry }, mistakes })
         return entry
+      },
+      addMistakes: (wrongWords) => {
+        const mistakes = { ...get().mistakes }
+        for (const w of wrongWords) {
+          const [surah, ayah] = w.verseKey.split(":").map(Number)
+          const key = `${surah}:${ayah}:${w.word}`
+          mistakes[key] = { surah, ayah, word: w.word, text: w.text, count: (mistakes[key]?.count ?? 0) + 1 }
+        }
+        set({ mistakes })
       },
       flagPageForReview: (page) => {
         const prev = get().pages[page]

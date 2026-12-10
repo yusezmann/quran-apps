@@ -62,7 +62,7 @@ test("Hafalan per halaman: pilih halaman, hafalkan (sembunyikan teks, dengar), s
   await expect(page.getByRole("button", { name: /^Halaman \d+$/ })).toHaveCount(21) // hal. 1–21
 })
 
-test("Tes Sambung Ayat: ayat acak, lihat jawaban, nilai; yang salah masuk murāja'ah hari ini", async ({ page }) => {
+test("Tes Sambung Ayat: buka kata demi kata, suara (dicek otomatis), penyimak; yang salah masuk murāja'ah hari ini", async ({ page }) => {
   test.setTimeout(180_000)
   // Halaman 604 sudah disetor & baru jatuh tempo 30 hari lagi
   await page.addInitScript(() => {
@@ -74,18 +74,73 @@ test("Tes Sambung Ayat: ayat acak, lihat jawaban, nilai; yang salah masuk murāj
           version: 1,
         }),
       )
+    // Pengenal suara palsu: "membaca" jawaban tetapi melewatkan kata ke-2
+    class FakeSR {
+      lang = ""
+      continuous = false
+      interimResults = false
+      onresult: ((e: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      onerror: ((e: unknown) => void) | null = null
+      start() {
+        setTimeout(() => {
+          const words = Array.from(document.querySelectorAll('[data-testid="jawaban"] button')).map((b) => b.textContent!.trim())
+          const said = words.filter((_, i) => i !== 1).join(" ")
+          this.onresult?.({ results: [[{ transcript: said }]] })
+        }, 300)
+      }
+      stop() {
+        setTimeout(() => this.onend?.(), 50)
+      }
+      abort() {}
+    }
+    const w = window as unknown as { webkitSpeechRecognition: unknown; SpeechRecognition: unknown }
+    w.webkitSpeechRecognition = FakeSR
+    w.SpeechRecognition = FakeSR
   })
   await page.goto("/quran/hafalan")
   await page.getByRole("button", { name: "Dari halaman yang disetor (1)" }).click()
-  for (let i = 0; i < 5; i++) {
-    await expect(page.getByText(/Lanjutkan ayat \d+ dari hafalan Anda/)).toBeVisible({ timeout: 30_000 })
-    if (i === 0) await page.screenshot({ path: "test-results/hafalan-tes-soal.png" })
-    await page.getByRole("button", { name: "Lihat jawaban" }).click()
-    await page.getByRole("button", { name: i === 0 ? /Salah/ : /^Benar/ }).click()
+  const prompt = page.getByText(/Lanjutkan ayat \d+ dari hafalan Anda/)
+
+  // Soal 1: buka kata demi kata, lalu semua benar
+  await expect(prompt).toBeVisible({ timeout: 30_000 })
+  const boxes = page.getByRole("button", { name: /^Buka sampai kata / })
+  const n = await boxes.count()
+  await page.getByRole("button", { name: "Buka 1 kata" }).click()
+  await expect(boxes).toHaveCount(n - 1)
+  await page.screenshot({ path: "test-results/hafalan-tes-soal.png" })
+  await page.getByRole("button", { name: "Lihat jawaban" }).click()
+  await page.getByRole("button", { name: /Benar semua, lanjut/ }).click()
+
+  // Soal 2: baca dengan suara → kata ke-2 tidak terdengar, otomatis ditandai salah
+  await expect(prompt).toBeVisible({ timeout: 30_000 })
+  await page.getByRole("button", { name: /Baca dengan suara/ }).click()
+  await expect(page.getByText(/Mendengarkan/)).toBeVisible()
+  await page.waitForTimeout(600)
+  await page.getByRole("button", { name: "Selesai membaca" }).click()
+  await expect(page.getByRole("button", { name: /\(salah\)/ })).toHaveCount(1)
+  await page.screenshot({ path: "test-results/hafalan-tes-suara.png" })
+  await page.getByRole("button", { name: "Simpan · 1 kata salah" }).click()
+
+  // Soal 3–5: penyimak (jawaban langsung terlihat), tandai 2 kata di soal 3
+  await page.getByRole("button", { name: "👂 Ada penyimak" }).click()
+  await expect(page.getByText(/Untuk penyimak · ayat \d+/)).toBeVisible({ timeout: 30_000 })
+  await page.getByRole("button", { name: "Kata 1", exact: true }).click()
+  await page.getByRole("button", { name: "Kata 2", exact: true }).click()
+  await page.screenshot({ path: "test-results/hafalan-tes-penyimak.png" })
+  await page.getByRole("button", { name: "Simpan · 2 kata salah" }).click()
+  for (let i = 0; i < 2; i++) {
+    await expect(page.getByText(/Untuk penyimak · ayat \d+/)).toBeVisible({ timeout: 30_000 })
+    await page.getByRole("button", { name: /Benar semua, lanjut/ }).click()
   }
-  await expect(page.getByText("Benar 4 dari 5")).toBeVisible()
+
+  await expect(page.getByText("Benar 3 dari 5")).toBeVisible()
+  await expect(page.getByText("· 1 kata salah")).toBeVisible()
+  await expect(page.getByText("· 2 kata salah")).toBeVisible()
   await expect(page.getByText("Masuk murāja'ah hari ini: Hal. 604")).toBeVisible()
   await page.screenshot({ path: "test-results/hafalan-tes-hasil.png" })
+  const mistakes = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("quran-apps:hafalan")!).state.mistakes).length)
+  expect(mistakes).toBe(3)
   await page.getByRole("button", { name: "Selesai" }).click()
   await expect(page.getByRole("button", { name: "Hal. 604 · Juz 30" })).toBeVisible()
 })
