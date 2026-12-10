@@ -20,7 +20,16 @@ const DAY = 24 * 60 * 60 * 1000
  * KATA YANG SEDANG DIBACA MENYALA mengikuti suara qari (data waktu per kata dari Quran.com).
  * Ayat diulang N kali lalu lanjut otomatis; bisa diperlambat; ketuk satu kata untuk mendengar kata itu saja.
  */
-export default function SurahPractice({ surahNumber, onExit }: { surahNumber: number; onExit: () => void }) {
+export default function SurahPractice({
+  surahNumber,
+  onExit,
+  onSetoran,
+}: {
+  surahNumber: number
+  onExit: () => void
+  /** buka setoran (disimak orang tua) */
+  onSetoran?: () => void
+}) {
   const qariId = useBelajarProgress((s) => s.hafalanQari)
   const setQariId = useBelajarProgress((s) => s.setHafalanQari)
   const memorized = useBelajarProgress((s) => s.memorized.includes(surahNumber))
@@ -257,6 +266,19 @@ export default function SurahPractice({ surahNumber, onExit }: { surahNumber: nu
         >
           <ArrowLeft className="h-4 w-4" /> Daftar surat
         </button>
+        <div className="flex flex-wrap justify-end gap-2">
+        {onSetoran && (
+          <button
+            type="button"
+            onClick={() => {
+              stop()
+              onSetoran()
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-green-700"
+          >
+            🎤 Setoran
+          </button>
+        )}
         <button
           type="button"
           onClick={() => toggleMemorized(surahNumber)}
@@ -268,6 +290,7 @@ export default function SurahPractice({ surahNumber, onExit }: { surahNumber: nu
           <Star className={`h-4 w-4 ${memorized ? "fill-amber-950" : ""}`} />
           {memorized ? "Sudah hafal" : "Tandai hafal"}
         </button>
+        </div>
       </div>
 
       {!ready && !error && <p className="rounded-2xl bg-white p-6 text-center text-gray-500">Memuat surat...</p>}

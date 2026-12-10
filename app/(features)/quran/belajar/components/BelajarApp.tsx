@@ -11,6 +11,9 @@ import StickerBook from "./games/StickerBook"
 import TraceGame from "./games/TraceGame"
 import ParentReport from "./ParentReport"
 import NumbersView from "./NumbersView"
+import ParentGate from "./ParentGate"
+import SetoranView from "./SetoranView"
+import { dueLabel, statusOf, useHifz } from "@/lib/belajar/hifz"
 import SambungAyatGame from "./games/SambungAyatGame"
 import { SHORT_SURAHS } from "@/lib/belajar/surahs"
 import { LESSONS } from "@/lib/belajar/letters"
@@ -39,6 +42,7 @@ type View =
   | { kind: "stickers" }
   | { kind: "parent" }
   | { kind: "angka" }
+  | { kind: "setoran"; number: number }
 
 /**
  * Seluruh fitur "Belajar" (pelajaran huruf, game, hafalan, stiker, laporan orang tua).
@@ -54,6 +58,7 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
   const [view, setViewState] = useState<View>({ kind: "home" })
   const stars = useBelajarProgress((s) => s.stars)
   const memorized = useBelajarProgress((s) => s.memorized)
+  const hifz = useHifz((s) => s.surahs)
   const letterStats = useBelajarProgress((s) => s.letterStats)
   const totalAllStars = useTotalStars()
   const stickerOwned = useBelajarProgress((s) => s.stickers)
@@ -213,6 +218,9 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
     </section>
   )
 
+  // Murāja'ah: surat yang sudah waktunya diulang tampil paling atas
+  const dueSurahs = SHORT_SURAHS.filter(([n]) => statusOf(hifz[n]) === "ulang")
+
   const surahSection = (
     <section aria-labelledby="surat-pendek" className="rounded-3xl bg-white p-5 shadow-lg">
       <div className="mb-4">
@@ -224,9 +232,28 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
           {kid && " · butuh internet"}
         </p>
       </div>
+      {dueSurahs.length > 0 && (
+        <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3">
+          <p className="mb-2 text-sm font-bold text-amber-900">🔁 Waktunya murāja&apos;ah hari ini ({dueSurahs.length})</p>
+          <div className="flex flex-wrap gap-2">
+            {dueSurahs.map(([number, name]) => (
+              <button
+                key={number}
+                type="button"
+                onClick={() => navigate({ kind: "surah", number })}
+                className="rounded-full bg-amber-400 px-4 py-1.5 text-sm font-semibold text-amber-950 shadow hover:bg-amber-300"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {SHORT_SURAHS.map(([number, name, ayat]) => {
           const done = memorized.includes(number)
+          const h = hifz[number]
+          const st = statusOf(h)
           return (
             <li key={number}>
               <button
@@ -239,7 +266,11 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
                 </span>
                 <span className="flex-1 leading-tight">
                   <span className="block font-semibold text-gray-900">{name}</span>
-                  <span className="text-xs text-gray-500">{ayat} ayat</span>
+                  <span className="text-xs text-gray-500">
+                    {ayat} ayat
+                    {st === "ulang" && <span className="ml-1 font-semibold text-amber-700">· ulang hari ini</span>}
+                    {st === "kuat" && h && <span className="ml-1 text-green-700">· ulang {dueLabel(h.due)}</span>}
+                  </span>
                 </span>
                 {done && <Star className="h-5 w-5 fill-amber-400 text-amber-400" aria-label="Sudah hafal" />}
               </button>
@@ -272,7 +303,16 @@ export default function BelajarApp({ variant }: { variant: "tab" | "kid" }) {
       )}
 
       {view.kind === "lesson" && <LessonView lessonIndex={view.index} onExit={() => navigate(backTo("huruf"))} />}
-      {view.kind === "surah" && <SurahPractice surahNumber={view.number} onExit={() => navigate(backTo("hafalan"))} />}
+      {view.kind === "surah" && (
+        <SurahPractice
+          surahNumber={view.number}
+          onExit={() => navigate(backTo("hafalan"))}
+          onSetoran={() => navigate({ kind: "setoran", number: view.number })}
+        />
+      )}
+      {view.kind === "setoran" && (
+        <SetoranView surahNumber={view.number} gated={kid} onExit={() => navigate({ kind: "surah", number: view.number })} />
+      )}
       {view.kind === "stickers" && <StickerBook onExit={goHome} />}
       {view.kind === "angka" && <NumbersView onExit={goHome} onStickers={() => navigate({ kind: "stickers" })} />}
       {view.kind === "parent" && (
@@ -437,57 +477,6 @@ function KidHome({
         <Star className="h-6 w-6 fill-amber-300 text-amber-300" /> {totalStars} bintang
       </p>
       <ParentGate onOpen={onParent} />
-    </div>
-  )
-}
-
-/**
- * Pintu orang tua: tekan & tahan 3 detik. Anak umumnya hanya mengetuk, jadi tidak masuk tanpa sengaja.
- */
-function ParentGate({ onOpen }: { onOpen: () => void }) {
-  const HOLD_MS = 3000
-  const [progress, setProgress] = useState(0)
-  const timer = useRef<number | null>(null)
-  const started = useRef(0)
-
-  const stop = () => {
-    if (timer.current) window.clearInterval(timer.current)
-    timer.current = null
-    setProgress(0)
-  }
-  const start = () => {
-    stop()
-    started.current = Date.now()
-    timer.current = window.setInterval(() => {
-      const p = Math.min(1, (Date.now() - started.current) / HOLD_MS)
-      setProgress(p)
-      if (p >= 1) {
-        stop()
-        onOpen()
-      }
-    }, 50)
-  }
-  useEffect(() => stop, [])
-
-  return (
-    <div className="flex justify-center">
-      <button
-        type="button"
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onContextMenu={(e) => e.preventDefault()}
-        aria-label="Untuk orang tua: tekan dan tahan 3 detik"
-        className="relative select-none overflow-hidden rounded-full bg-white/20 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/40 [-webkit-touch-callout:none]"
-      >
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 left-0 bg-white/40"
-          style={{ width: `${progress * 100}%`, transition: progress === 0 ? "none" : "width 50ms linear" }}
-        />
-        <span className="relative">👨‍👩‍👧 Orang tua · tahan 3 detik</span>
-      </button>
     </div>
   )
 }

@@ -115,3 +115,28 @@ test("Game Sambung Ayat: dengar ayat, pilih ayat berikutnya sampai selesai", asy
   }
   await expect(finished).toBeVisible({ timeout: 40_000 })
 })
+
+test("Setoran hafalan: tandai kata salah, nilai, lalu jadwal murāja'ah tampil di daftar surat", async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto("/quran/belajar")
+  await page.getByRole("button", { name: "An-Nas 6 ayat" }).click()
+  await page.getByRole("button", { name: "🎤 Setoran" }).click()
+  await expect(page.getByRole("button", { name: "Ayat 2 kata 1" })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole("button", { name: "Ayat 2 kata 1" }).click()
+  await expect(page.getByText("1 kata ditandai salah.")).toBeVisible()
+  await page.screenshot({ path: "test-results/setoran.png" })
+  await page.getByRole("button", { name: /^Ragu/ }).click()
+  await expect(page.getByText("Murāja'ah berikutnya:")).toContainText("besok")
+  await page.getByRole("button", { name: "Selesai" }).click()
+  await page.getByRole("button", { name: "Daftar surat" }).click()
+  await expect(page.getByRole("button", { name: /An-Nas.*ulang besok/ })).toBeVisible()
+
+  // Besoknya (jadwal jatuh tempo) → muncul di "Waktunya murāja'ah hari ini"
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem("quran-apps:hafalan")!)
+    raw.state.surahs[114].due = "2000-01-01"
+    localStorage.setItem("quran-apps:hafalan", JSON.stringify(raw))
+  })
+  await page.reload()
+  await expect(page.getByText(/Waktunya murāja'ah hari ini \(1\)/)).toBeVisible()
+})

@@ -106,3 +106,19 @@ test("aplikasi anak: sapaan memakai nama anak yang diisi orang tua", async ({ pa
   await page.reload()
   await expect(page.getByRole("heading", { name: "Assalamu'alaikum, Aisyah!" })).toBeVisible() // tersimpan
 })
+
+test("aplikasi anak: setoran hafalan dikunci tekan-tahan orang tua", async ({ page }) => {
+  await page.goto("/anak")
+  await page.getByRole("button", { name: /Hafalan Surat/ }).click()
+  await page.getByRole("button", { name: "An-Nas 6 ayat" }).click()
+  await page.getByRole("button", { name: "🎤 Setoran" }).click()
+  await expect(page.getByText("Setoran disimak orang tua")).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Lancar/ })).toHaveCount(0)
+  const gate = page.getByRole("button", { name: /Untuk orang tua/ })
+  const box = (await gate.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(3300)
+  await page.mouse.up()
+  await expect(page.getByRole("button", { name: /^Lancar/ })).toBeVisible({ timeout: 30_000 })
+})
