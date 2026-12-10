@@ -119,6 +119,7 @@ test("Tes Sambung Ayat: buka kata demi kata, suara (dicek otomatis), penyimak; y
   await page.waitForTimeout(600)
   await page.getByRole("button", { name: "Selesai membaca" }).click()
   await expect(page.getByRole("button", { name: /\(salah\)/ })).toHaveCount(1)
+  await expect(page.getByText("Terdengar:")).toBeVisible()
   await page.screenshot({ path: "test-results/hafalan-tes-suara.png" })
   await page.getByRole("button", { name: "Simpan · 1 kata salah" }).click()
 

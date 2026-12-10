@@ -56,6 +56,7 @@ export default function SambungTest({
   const [listening, setListening] = useState(false)
   /** kata yang terdengar cocok (mode suara); null = mode suara tidak dipakai di soal ini */
   const [heard, setHeard] = useState<Set<number> | null>(null)
+  const [heardText, setHeardText] = useState("") // teks yang ditangkap pengenal suara, ditampilkan agar bisa dicek
   const [speechError, setSpeechError] = useState<string | null>(null)
   const [results, setResults] = useState<Array<{ q: Question; wrong: number }>>([])
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -102,6 +103,7 @@ export default function SambungTest({
     setShown(0)
     setWrong(new Set())
     setHeard(null)
+    setHeardText("")
     setSpeechError(null)
     setError(false)
     ;(async () => {
@@ -168,6 +170,7 @@ export default function SambungTest({
         .map((r) => r[0].transcript)
         .join(" ")
       setHeard(matchRecitation(words, transcript))
+      setHeardText(transcript.trim())
     }
     rec.onerror = (e) => {
       if (e.error === "aborted" || e.error === "no-speech") return
@@ -205,6 +208,7 @@ export default function SambungTest({
     }
     recRef.current = rec
     setHeard(new Set())
+    setHeardText("")
     setSpeechError(null)
     setListening(true)
     try {
@@ -433,6 +437,14 @@ export default function SambungTest({
               <span className="text-green-700">﴿{question.next.end}﴾</span>
             </p>
 
+            {heardText && (
+              <p className="mb-2 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-500">
+                Terdengar:{" "}
+                <span dir="rtl" className="font-tertiary text-base text-gray-700">
+                  {heardText}
+                </span>
+              </p>
+            )}
             {speechError && <p className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{speechError}</p>}
 
             {!allShown ? (
@@ -442,7 +454,7 @@ export default function SambungTest({
                     <button
                       type="button"
                       onClick={() => recRef.current?.stop()}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-rose-500 py-3 font-semibold text-white"
+                      className="inline-flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 py-3 font-semibold text-white"
                     >
                       <Square className="h-4 w-4" /> Selesai membaca
                     </button>
@@ -450,9 +462,12 @@ export default function SambungTest({
                     <button
                       type="button"
                       onClick={startListening}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-green-600 py-3 font-semibold text-white hover:bg-green-700"
+                      className="flex w-full flex-col items-center justify-center rounded-2xl bg-green-600 px-4 py-2.5 leading-tight text-white hover:bg-green-700"
                     >
-                      <Mic className="h-5 w-5" /> Baca dengan suara (dicek otomatis)
+                      <span className="inline-flex items-center gap-2 font-semibold">
+                        <Mic className="h-5 w-5 shrink-0" /> Baca dengan suara
+                      </span>
+                      <span className="mt-0.5 text-xs text-green-100">dicek otomatis per kata</span>
                     </button>
                   ))}
                 {!listening && (
@@ -460,14 +475,14 @@ export default function SambungTest({
                     <button
                       type="button"
                       onClick={() => revealTo(shown + 1)}
-                      className="rounded-full border-2 border-green-600 py-2.5 font-semibold text-green-700 hover:bg-green-50"
+                      className="whitespace-nowrap rounded-full border-2 border-green-600 py-2.5 text-sm font-semibold text-green-700 hover:bg-green-50 sm:text-base"
                     >
                       Buka 1 kata
                     </button>
                     <button
                       type="button"
                       onClick={() => revealTo(total)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-gray-200 py-2.5 font-semibold text-gray-700 hover:bg-gray-50"
+                      className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-gray-200 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:text-base"
                     >
                       <Eye className="h-4 w-4" /> Lihat jawaban
                     </button>
