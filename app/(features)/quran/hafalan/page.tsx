@@ -7,6 +7,7 @@ import PageBackground from "@/components/PageBackground"
 import { Footer } from "@/components/footer"
 import QuranTabs from "../components/QuranTabs"
 import PageHafalan from "./components/PageHafalan"
+import SambungTest from "./components/SambungTest"
 import { chaptersOnPage, fetchChapters, juzOfPage, pagesOfJuz } from "@/lib/quran/mushaf"
 import { dueLabel, statusOf, useHifz, MAX_LEVEL } from "@/lib/belajar/hifz"
 
@@ -19,12 +20,13 @@ export default function HafalanPage() {
   const setJuz = useHifz((s) => s.setJuz)
   const pages = useHifz((s) => s.pages)
   const [open, setOpen] = useState<number | null>(null)
+  const [test, setTest] = useState<{ pool: number[]; title: string } | null>(null)
   const chaptersQ = useQuery({ queryKey: ["chapters-id"], queryFn: fetchChapters, staleTime: 30 * 24 * 60 * 60 * 1000 })
   const chapters = chaptersQ.data ?? []
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" })
-  }, [open])
+  }, [open, test])
 
   const due = useMemo(
     () => Object.keys(pages).map(Number).filter((p) => statusOf(pages[p]) === "ulang").sort((a, b) => a - b),
@@ -46,7 +48,9 @@ export default function HafalanPage() {
       </div>
 
       <main className="relative z-10 mx-auto max-w-3xl px-4 pb-10">
-        {open !== null ? (
+        {test ? (
+          <SambungTest pool={test.pool} title={test.title} chapters={chapters} onExit={() => setTest(null)} />
+        ) : open !== null ? (
           <PageHafalan page={open} chapters={chapters} onExit={() => setOpen(null)} />
         ) : (
           <div className="space-y-5">
@@ -76,6 +80,34 @@ export default function HafalanPage() {
                   {memorizedCount ? "Tidak ada yang perlu diulang hari ini. MasyaAllah! 🎉" : "Mulai dengan memilih halaman di bawah, lalu lakukan setoran."}
                 </p>
               )}
+            </section>
+
+            {/* Tes sambung ayat */}
+            <section className="rounded-3xl bg-white p-5 shadow-lg" aria-labelledby="tes-sambung">
+              <h2 id="tes-sambung" className="text-xl font-bold text-gray-900">
+                🎯 Tes Sambung Ayat
+              </h2>
+              <p className="text-sm leading-snug text-gray-500">
+                Seperti diuji ustadz: satu ayat acak dibacakan, Anda lanjutkan ayat berikutnya dari hafalan. Yang salah langsung
+                masuk murāja&apos;ah hari ini.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={memorizedCount === 0}
+                  onClick={() => setTest({ pool: Object.keys(pages).map(Number), title: "Hafalan saya" })}
+                  className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-green-700 disabled:opacity-40"
+                >
+                  Dari halaman yang disetor ({memorizedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTest({ pool: juzPages, title: `Juz ${juz}` })}
+                  className="rounded-full border-2 border-green-600 px-4 py-2 text-sm font-semibold text-green-700 hover:bg-green-50"
+                >
+                  Dari Juz {juz}
+                </button>
+              </div>
             </section>
 
             {/* Pilih juz & halaman */}

@@ -43,6 +43,8 @@ interface HifzState {
   juz: number
   setJuz: (juz: number) => void
   recordPageSetoran: (page: number, grade: Grade, wrongWords: Array<{ verseKey: string; word: number; text: string }>) => SurahHifz
+  /** Tes sambung ayat salah → halaman (yang sudah disetor) langsung masuk murāja'ah hari ini. Tingkat tidak berubah. */
+  flagPageForReview: (page: number) => void
   /** kunci "surat:ayat:kata" */
   mistakes: Record<string, WordMistake>
   recordSetoran: (
@@ -91,6 +93,12 @@ export const useHifz = create<HifzState>()(
         }
         set({ pages: { ...get().pages, [page]: entry }, mistakes })
         return entry
+      },
+      flagPageForReview: (page) => {
+        const prev = get().pages[page]
+        const on = today()
+        if (!prev || prev.due <= on) return
+        set({ pages: { ...get().pages, [page]: { ...prev, due: on } } })
       },
       mistakes: {},
       recordSetoran: (surah, grade, wrongWords) => {

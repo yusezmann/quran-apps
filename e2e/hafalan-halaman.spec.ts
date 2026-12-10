@@ -14,9 +14,27 @@ test("Hafalan per halaman: pilih halaman, hafalkan (sembunyikan teks, dengar), s
 
   await page.getByRole("button", { name: "Halaman 604" }).click()
   await expect(page.getByText("Surat An-Nas")).toBeVisible({ timeout: 30_000 })
-  // Hafalkan: sembunyikan teks, ketuk untuk melihat, putar satu ayat
-  await page.getByRole("button", { name: "Sembunyikan teks" }).click()
-  await page.getByRole("button", { name: "Lihat ayat 114:1" }).click()
+  // Hafalkan: teks memudar bertahap — kata pertama tetap tampil, makin tinggi makin banyak kata tersembunyi
+  const hiddenCount = () => page.getByRole("button", { name: /^Intip ayat / }).count()
+  await expect(page.getByRole("button", { name: /^Intip ayat / })).toHaveCount(0)
+  await page.getByRole("button", { name: "Pudar 1" }).click()
+  const pudar1 = await hiddenCount()
+  await page.getByRole("button", { name: "Pudar 2" }).click()
+  const pudar2 = await hiddenCount()
+  await page.getByRole("group", { name: "Tingkat pudar teks" }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: "test-results/hafalan-pudar.png" })
+  await page.getByRole("button", { name: "Kata awal" }).click()
+  const awal = await hiddenCount()
+  expect(pudar1).toBeGreaterThan(0)
+  expect(pudar2).toBeGreaterThan(pudar1)
+  expect(awal).toBeGreaterThan(pudar2)
+  await expect(page.getByRole("button", { name: "Intip ayat 114:1 kata 1" })).toHaveCount(0) // pancingan
+  await page.getByRole("button", { name: "Kosong" }).click()
+  await page.getByRole("button", { name: "Intip ayat 114:1 kata 1" }).click() // intip satu kata
+  await expect(page.getByRole("button", { name: "Intip ayat 114:1 kata 1" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Lihat ayat 114:1" }).click() // buka satu ayat
+  await expect(page.getByRole("button", { name: /^Intip ayat 114:1 / })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Intip ayat 114:2 / })).not.toHaveCount(0)
   const audioReq = page.waitForRequest(/114001\.mp3/, { timeout: 30_000 })
   await page.getByRole("button", { name: "Putar ayat 114:1" }).click()
   await audioReq // audio ayat qari pilihan diminta
@@ -42,4 +60,32 @@ test("Hafalan per halaman: pilih halaman, hafalkan (sembunyikan teks, dengar), s
   // Pilih juz lain
   await page.getByRole("combobox", { name: "Pilih juz" }).selectOption("1")
   await expect(page.getByRole("button", { name: /^Halaman \d+$/ })).toHaveCount(21) // hal. 1–21
+})
+
+test("Tes Sambung Ayat: ayat acak, lihat jawaban, nilai; yang salah masuk murāja'ah hari ini", async ({ page }) => {
+  test.setTimeout(180_000)
+  // Halaman 604 sudah disetor & baru jatuh tempo 30 hari lagi
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("quran-apps:hafalan"))
+      localStorage.setItem(
+        "quran-apps:hafalan",
+        JSON.stringify({
+          state: { surahs: {}, pages: { 604: { level: 5, due: "2999-01-01", history: [] } }, juz: 30, mistakes: {} },
+          version: 1,
+        }),
+      )
+  })
+  await page.goto("/quran/hafalan")
+  await page.getByRole("button", { name: "Dari halaman yang disetor (1)" }).click()
+  for (let i = 0; i < 5; i++) {
+    await expect(page.getByText(/Lanjutkan ayat \d+ dari hafalan Anda/)).toBeVisible({ timeout: 30_000 })
+    if (i === 0) await page.screenshot({ path: "test-results/hafalan-tes-soal.png" })
+    await page.getByRole("button", { name: "Lihat jawaban" }).click()
+    await page.getByRole("button", { name: i === 0 ? /Salah/ : /^Benar/ }).click()
+  }
+  await expect(page.getByText("Benar 4 dari 5")).toBeVisible()
+  await expect(page.getByText("Masuk murāja'ah hari ini: Hal. 604")).toBeVisible()
+  await page.screenshot({ path: "test-results/hafalan-tes-hasil.png" })
+  await page.getByRole("button", { name: "Selesai" }).click()
+  await expect(page.getByRole("button", { name: "Hal. 604 · Juz 30" })).toBeVisible()
 })

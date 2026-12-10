@@ -11,6 +11,33 @@ import { dueLabel, statusOf, useHifz, type Grade, type SurahHifz } from "@/lib/b
 const DAY = 24 * 60 * 60 * 1000
 const REPEATS = [1, 3, 5]
 
+/** Tingkat pudar teks: makin tinggi makin banyak kata disembunyikan (kata pertama tetap jadi pancingan s/d "Kata awal"). */
+const FADES = [
+  { label: "Penuh", frac: 0 },
+  { label: "Pudar 1", frac: 0.3 },
+  { label: "Pudar 2", frac: 0.6 },
+  { label: "Kata awal", frac: 1 },
+  { label: "Kosong", frac: 1 },
+]
+
+/** Angka acak tetap (0..1) per kata, supaya kata yang hilang tidak berganti-ganti dan tingkat berikutnya menambah, bukan mengacak. */
+function wordRank(s: string) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return (h >>> 0) / 4294967296
+}
+
+/** Indeks kata yang disembunyikan pada tingkat pudar tertentu. */
+export function hiddenWords(verseKey: string, wordCount: number, fade: number): Set<number> {
+  if (fade <= 0) return new Set()
+  if (fade >= FADES.length - 1) return new Set(Array.from({ length: wordCount }, (_, i) => i))
+  // kata pertama selalu tampil; sisanya disembunyikan menurut urutan acak tetap
+  const rest = Array.from({ length: wordCount - 1 }, (_, i) => i + 1).sort(
+    (a, b) => wordRank(`${verseKey}|${a}`) - wordRank(`${verseKey}|${b}`),
+  )
+  return new Set(rest.slice(0, Math.ceil(rest.length * FADES[fade].frac)))
+}
+
 const GRADES: Array<{ grade: Grade; label: string; desc: string; cls: string }> = [
   { grade: "lancar", label: "Lancar", desc: "Tanpa / hampir tanpa salah", cls: "bg-green-600 text-white" },
   { grade: "ragu", label: "Ragu", desc: "Beberapa kali tersendat", cls: "bg-amber-400 text-amber-950" },
@@ -33,8 +60,15 @@ export default function PageHafalan({
   onExit: () => void
 }) {
   const [mode, setMode] = useState<"hafalkan" | "setoran">("hafalkan")
-  const [hidden, setHidden] = useState(false)
+  const [fade, setFade] = useState(0)
+  /** ayat yang dibuka penuh ("s:a") & kata yang diintip ("s:a|i") */
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set())
+  const [peeked, setPeeked] = useState<Set<string>>(() => new Set())
+  const changeFade = (f: number) => {
+    setFade(f)
+    setRevealed(new Set())
+    setPeeked(new Set())
+  }
   const [repeat, setRepeat] = useState(3)
   const [playing, setPlaying] = useState<string | null>(null)
   const [wrong, setWrong] = useState<Set<string>>(() => new Set())
@@ -134,7 +168,7 @@ export default function PageHafalan({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-full bg-white/20 p-1">
+      <div className="grid grid-cols-2 gap-2 rounded-full bg-white p-1 shadow">
         {(
           [
             ["hafalkan", "🎧 Hafalkan"],
@@ -149,7 +183,7 @@ export default function PageHafalan({
               setMode(value)
               setResult(null)
             }}
-            className={`rounded-full py-2 font-semibold ${mode === value ? "bg-white text-green-800 shadow" : "text-white"}`}
+            className={`rounded-full py-2 font-semibold ${mode === value ? "bg-green-600 text-white shadow" : "text-gray-600 hover:bg-gray-50"}`}
           >
             {label}
           </button>
@@ -197,17 +231,31 @@ export default function PageHafalan({
                     {n}×
                   </button>
                 ))}
-                <button
-                  type="button"
-                  aria-pressed={hidden}
-                  onClick={() => {
-                    setHidden((h) => !h)
-                    setRevealed(new Set())
-                  }}
-                  className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold ${hidden ? "bg-amber-400 text-amber-950" : "bg-gray-100 text-gray-700"}`}
-                >
-                  {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />} {hidden ? "Teks disembunyikan" : "Sembunyikan teks"}
-                </button>
+              </div>
+            ) : null}
+            {mode === "hafalkan" ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-gray-600">
+                  <EyeOff className="h-4 w-4" /> Pudarkan teks bertahap
+                </div>
+                <div className="grid grid-cols-5 gap-1 rounded-full bg-gray-100 p-1" role="group" aria-label="Tingkat pudar teks">
+                  {FADES.map((f, i) => (
+                    <button
+                      key={f.label}
+                      type="button"
+                      aria-pressed={fade === i}
+                      onClick={() => changeFade(i)}
+                      className={`rounded-full px-1 py-1.5 text-xs font-semibold leading-tight ${fade === i ? "bg-amber-400 text-amber-950 shadow" : "text-gray-600"}`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs leading-snug text-gray-500">
+                  {fade === 0
+                    ? "Dengar & baca dulu, lalu naikkan tingkatnya: kata-kata hilang sedikit demi sedikit."
+                    : "Baca dari hafalan. Ketuk kotak abu-abu untuk mengintip satu kata, atau ikon mata untuk membuka ayat."}
+                </p>
               </div>
             ) : (
               <p className="leading-snug text-gray-700">
@@ -245,7 +293,8 @@ export default function PageHafalan({
             <div className="divide-y divide-gray-100">
               {verses.map((v, i) => {
                 const isPlaying = playing === v.key
-                const showText = !hidden || revealed.has(v.key) || mode === "setoran"
+                const hide = mode === "hafalkan" && !revealed.has(v.key) ? hiddenWords(v.key, v.words.length, fade) : new Set<number>()
+                const anyHidden = Array.from(hide).some((wi) => !peeked.has(`${v.key}|${wi}`))
                 return (
                   <div key={v.key} className={`py-2 ${isPlaying ? "rounded-xl bg-amber-50" : ""}`}>
                     {v.ayah === 1 && (
@@ -255,20 +304,44 @@ export default function PageHafalan({
                     )}
                     <div className="flex items-start gap-2">
                       {mode === "hafalkan" && (
-                        <button
-                          type="button"
-                          aria-label={`Putar ayat ${v.key}`}
-                          onClick={() => (isPlaying ? stop() : playFrom(i, true))}
-                          className="mt-4 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-green-600 text-green-700"
-                        >
-                          {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
-                        </button>
+                        <div className="mt-4 flex shrink-0 flex-col items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label={`Putar ayat ${v.key}`}
+                            onClick={() => (isPlaying ? stop() : playFrom(i, true))}
+                            className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-green-600 text-green-700"
+                          >
+                            {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+                          </button>
+                          {anyHidden && (
+                            <button
+                              type="button"
+                              aria-label={`Lihat ayat ${v.key}`}
+                              onClick={() => setRevealed((r) => new Set(r).add(v.key))}
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
                       )}
-                      {showText ? (
                         <p dir="rtl" className="font-tertiary flex-1 pb-[0.3em] pt-[0.5em] text-right text-3xl leading-[2.2] text-gray-900">
                           {v.words.map((w, wi) => {
                             const key = `${v.key}|${wi}`
                             const isWrong = wrong.has(key)
+                            if (hide.has(wi) && !peeked.has(key))
+                              return (
+                                <span key={key}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPeeked((p) => new Set(p).add(key))}
+                                    aria-label={`Intip ayat ${v.key} kata ${wi + 1}`}
+                                    className="inline-block rounded-lg bg-gray-200 px-1 align-middle leading-[1.1] text-transparent hover:bg-gray-300"
+                                  >
+                                    {w}
+                                  </button>{" "}
+                                </span>
+                              )
                             return mode === "setoran" ? (
                               <span key={key}>
                                 <button
@@ -287,28 +360,11 @@ export default function PageHafalan({
                           })}
                           <span className="text-green-700">﴿{v.end}﴾</span>
                         </p>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setRevealed((r) => new Set(r).add(v.key))}
-                          aria-label={`Lihat ayat ${v.key}`}
-                          className="mt-3 flex flex-1 flex-wrap justify-end gap-1.5 py-2"
-                          dir="rtl"
-                        >
-                          {v.words.map((_, wi) => (
-                            <span key={wi} className="h-6 w-12 rounded-md bg-gray-200" />
-                          ))}
-                          <span className="font-tertiary text-xl text-green-700">﴿{v.end}﴾</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 )
               })}
             </div>
-            {hidden && mode === "hafalkan" && verses.length > 0 && (
-              <p className="mt-2 text-center text-xs text-gray-500">Ketuk ayat yang tersembunyi untuk melihatnya.</p>
-            )}
           </div>
 
           {mode === "setoran" && verses.length > 0 && (
